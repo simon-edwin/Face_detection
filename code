@@ -1,0 +1,52 @@
+import time
+import cv2
+import RPi.GPIO as GPIO
+from picamera2 import Picamera2, Preview
+
+# Set up GPIO for the light
+GPIO.setmode(GPIO.BCM)
+LIGHT_PIN = 17  # Change this to your GPIO pin
+GPIO.setup(LIGHT_PIN, GPIO.OUT)
+
+# Initialize the camera
+picam2 = Picamera2()
+picam2.start_preview(Preview.QTGL)  # Use OpenGL for better performance
+time.sleep(2)  # Allow the camera to warm up
+
+# Load Haar cascade for face detection
+face_cascade = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_frontalface_default.xml')
+
+try:
+    while True:
+        # Capture image
+        image = picam2.capture_array()
+
+        # Convert the image to grayscale for face detection
+        gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+
+        # Detect faces
+        faces = face_cascade.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=5)
+
+        # Draw rectangles around detected faces and control light
+        if len(faces) > 0:
+            GPIO.output(LIGHT_PIN, GPIO.HIGH)  # Turn on the light
+            for (x, y, w, h) in faces:
+                cv2.rectangle(image, (x, y), (x + w, y + h), (255, 0, 0), 2)  # Draw rectangle on the color image
+        else:
+            GPIO.output(LIGHT_PIN, GPIO.LOW)  # Turn off the light
+
+        # Display the color image with detected faces
+        cv2.imshow("Live Face Detection Feed", image)
+
+        # Break the loop if 'q' is pressed
+        if cv2.waitKey(1) & 0xFF == ord('q'):
+            break
+
+except KeyboardInterrupt:
+    pass
+
+# Cleanup
+GPIO.output(LIGHT_PIN, GPIO.LOW)  # Turn off the light
+picam2.stop_preview()
+GPIO.cleanup()
+cv2.destroyAllWindows()
